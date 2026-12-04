@@ -1,0 +1,59 @@
+package com.bromadeveloper.data.repository
+
+import com.bromadeveloper.core.util.Resource
+import com.bromadeveloper.data.local.CharacterCache
+import com.bromadeveloper.data.remote.RickAndMortyApiService
+import com.bromadeveloper.data.remote.mapper.toDomain
+import com.bromadeveloper.data.remote.mapper.toDomainDetail
+import com.bromadeveloper.domain.model.CharacterDetail
+import com.bromadeveloper.domain.model.CharacterSearchPage
+import com.bromadeveloper.domain.repository.CharacterRepository
+
+/**
+ * Production implementation of [CharacterRepository] combining Retrofit API data source and local [CharacterCache].
+ *
+ * @property apiService Retrofit API service for network requests.
+ * @property cache Local thread-safe in-memory cache.
+ */
+class CharacterRepositoryImpl(
+    private val apiService: RickAndMortyApiService,
+    private val cache: CharacterCache
+) : CharacterRepository {
+
+    override suspend fun searchCharacters(query: String, page: Int): Resource<CharacterSearchPage> {
+        return try {
+            if (page == 1) {
+                val cached = cache.get(query)
+                if (cached != null) {
+                    return Resource.Success(cached)
+                }
+            }
+
+            val response = apiService.searchCharacters(query, page)
+            if (response.isSuccessful && response.body() != null) {
+                val searchPage = response.body()!!.toDomain(page)
+                if (page == 1) {
+                    cache.put(query, searchPage)
+                }
+                Resource.Success(searchPage)
+            } else {
+                Resource.Error(Exception("Failed to fetch characters: ${response.code()}"))
+            }
+        } catch (e: Exception) {
+            Resource.Error(e)
+        }
+    }
+
+    override suspend fun getCharacterDetail(id: Int): Resource<CharacterDetail> {
+        return try {
+            val response = apiService.getCharacterDetail(id)
+            if (response.isSuccessful && response.body() != null) {
+                Resource.Success(response.body()!!.toDomainDetail())
+            } else {
+                Resource.Error(Exception("Failed to fetch character detail: ${response.code()}"))
+            }
+        } catch (e: Exception) {
+            Resource.Error(e)
+        }
+    }
+}
