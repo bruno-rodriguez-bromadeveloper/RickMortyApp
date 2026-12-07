@@ -9,13 +9,13 @@ import com.bromadeveloper.data.remote.dto.PageInfoResponseDto
 import com.bromadeveloper.domain.model.CharacterSearchPage
 import kotlinx.coroutines.test.runTest
 import okhttp3.ResponseBody.Companion.toResponseBody
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import retrofit2.Response
 
 /**
- * Unit tests for [CharacterRepositoryImpl].
+ * Comprehensive unit tests for [CharacterRepositoryImpl] covering cache hit, cache miss, and network error corner cases.
  */
 class CharacterRepositoryImplTest {
 
@@ -70,5 +70,18 @@ class CharacterRepositoryImplTest {
 
         assertTrue(result is Resource.Success)
         assertEquals(1, apiService.searchCallCount)
+    }
+
+    @Test
+    fun searchCharactersReturnsErrorWhenApiResponseNotSuccessful() = runTest {
+        val apiService = FakeApiService(
+            searchResponse = Response.error(500, "".toResponseBody())
+        )
+        val cache = CharacterCache(FakeTimeProvider(), ttlMillis = 5000L)
+        val repository = CharacterRepositoryImpl(apiService, cache)
+
+        val result = repository.searchCharacters("rick", 1)
+
+        assertTrue(result is Resource.Error)
     }
 }

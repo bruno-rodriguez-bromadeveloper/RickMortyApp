@@ -1,11 +1,12 @@
 package com.bromadeveloper.presentation.detail
 
+import app.cash.turbine.test
 import com.bromadeveloper.core.util.CoroutineDispatcherProvider
 import com.bromadeveloper.core.util.Resource
 import com.bromadeveloper.domain.model.CharacterDetail
-import com.bromadeveloper.domain.model.CharacterSearchPage
-import com.bromadeveloper.domain.repository.CharacterRepository
 import com.bromadeveloper.domain.usecase.GetCharacterDetailUseCase
+import io.mockk.coEvery
+import io.mockk.mockk
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -13,70 +14,79 @@ import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
 /**
- * Unit tests for [DetailViewModel].
+ * Comprehensive unit tests for [DetailViewModel] covering success and error corner cases using MockK and Turbine.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class DetailViewModelTest {
 
     private val testDispatcher: TestDispatcher = StandardTestDispatcher()
+    private val getCharacterDetailUseCase: GetCharacterDetailUseCase = mockk()
 
-    private class TestDispatcherProvider(
-        private val dispatcher: TestDispatcher
-    ) : CoroutineDispatcherProvider {
-        override val io: CoroutineDispatcher get() = dispatcher
-        override val main: CoroutineDispatcher get() = dispatcher
-        override val default: CoroutineDispatcher get() = dispatcher
+    private val dispatcherProvider = object : CoroutineDispatcherProvider {
+        override val io: CoroutineDispatcher get() = testDispatcher
+        override val main: CoroutineDispatcher get() = testDispatcher
+        override val default: CoroutineDispatcher get() = testDispatcher
     }
 
-    private class FakeCharacterRepository : CharacterRepository {
-        var detailResult: Resource<CharacterDetail> = Resource.Success(
-            CharacterDetail(1, "Rick", "Alive", "Human", "", "Male", "Earth", "Earth", "img")
-        )
+    private lateinit var viewModel: DetailViewModel
 
-        override suspend fun searchCharacters(query: String, page: Int): Resource<CharacterSearchPage> {
-            throw NotImplementedError()
-        }
-
-        override suspend fun getCharacterDetail(id: Int): Resource<CharacterDetail> {
-            return detailResult
-        }
-    }
-
-    @Before
+    @BeforeEach
     fun setUp() {
         kotlinx.coroutines.Dispatchers.setMain(testDispatcher)
+        viewModel = DetailViewModel(getCharacterDetailUseCase, dispatcherProvider)
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         kotlinx.coroutines.Dispatchers.resetMain()
     }
 
     @Test
-    fun onLoadDetailUpdatesCharacterWhenSuccessful() = runTest {
-        val repo = FakeCharacterRepository()
+    fun onLoadDetailUpdatesCharacterWhenSuccessfulWithTurbine() = runTest {
         val expectedDetail = CharacterDetail(1, "Rick", "Alive", "Human", "", "Male", "Earth", "Earth", "img")
-        repo.detailResult = Resource.Success(expectedDetail)
+        coEvery { getCharacterDetailUseCase(1) } returns Resource.Success(expectedDetail)
 
-        val useCase = GetCharacterDetailUseCase(repo)
-        val dispatcherProvider = TestDispatcherProvider(testDispatcher)
-        val viewModel = DetailViewModel(useCase, dispatcherProvider)
+        viewModel.state.test {
+            val initialState = awaitItem()
+            assertFalse(initialState.isLoading)
 
-        viewModel.onEvent(DetailContract.DetailEvent.OnLoadDetail(1))
-        testDispatcher.scheduler.advanceUntilIdle()
+            viewModel.onEvent(DetailContract.DetailEvent.OnLoadDetail(1))
 
-        val state = viewModel.state.value
-        assertFalse(state.isLoading)
-        assertNotNull(state.character)
-        assertEquals("Rick", state.character?.name)
-        assertEquals(null, state.error)
+            val loadingState = awaitItem()
+            assertTrue(loadingState.isLoading)
+
+            val successState = awaitItem()
+            assertFalse(successState.isLoading)
+            assertNotNull(successState.character)
+            assertEquals("Rick", successState.character?.name)
+            assertEquals(null, successState.error)
+        }
+    }
+
+    @Test
+    fun onLoadDetailHandlesErrorGracefully() = runTest {
+        val exception = RuntimeException("Character not found")
+        coEvery { getCharacterDetailUseCase(999) } returns Resource.Error(exception)
+
+        viewModel.state.test {
+            awaitItem()
+
+            viewModel.onEvent(DetailContract.DetailEvent.OnLoadDetail(999))
+
+            awaitItem()
+
+            val errorState = awaitItem()
+            assertFalse(errorState.isLoading)
+            assertEquals("Character not found", errorState.error)
+        }
     }
 }

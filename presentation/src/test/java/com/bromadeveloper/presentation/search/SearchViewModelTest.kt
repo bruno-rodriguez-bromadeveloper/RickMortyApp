@@ -1,12 +1,13 @@
 package com.bromadeveloper.presentation.search
 
+import app.cash.turbine.test
 import com.bromadeveloper.core.util.CoroutineDispatcherProvider
 import com.bromadeveloper.core.util.Resource
-import com.bromadeveloper.domain.model.CharacterDetail
 import com.bromadeveloper.domain.model.CharacterSearchPage
 import com.bromadeveloper.domain.model.CharacterSummary
-import com.bromadeveloper.domain.repository.CharacterRepository
 import com.bromadeveloper.domain.usecase.SearchCharactersUseCase
+import io.mockk.coEvery
+import io.mockk.mockk
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -14,60 +15,43 @@ import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
 /**
- * Unit tests for [SearchViewModel].
+ * Comprehensive unit tests for [SearchViewModel] covering success, error, and blank query corner cases.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SearchViewModelTest {
 
     private val testDispatcher: TestDispatcher = StandardTestDispatcher()
+    private val searchCharactersUseCase: SearchCharactersUseCase = mockk()
 
-    private class TestDispatcherProvider(
-        private val dispatcher: TestDispatcher
-    ) : CoroutineDispatcherProvider {
-        override val io: CoroutineDispatcher get() = dispatcher
-        override val main: CoroutineDispatcher get() = dispatcher
-        override val default: CoroutineDispatcher get() = dispatcher
+    private val dispatcherProvider = object : CoroutineDispatcherProvider {
+        override val io: CoroutineDispatcher get() = testDispatcher
+        override val main: CoroutineDispatcher get() = testDispatcher
+        override val default: CoroutineDispatcher get() = testDispatcher
     }
 
-    private class FakeCharacterRepository : CharacterRepository {
-        var searchResult: Resource<CharacterSearchPage> = Resource.Success(
-            CharacterSearchPage(emptyList(), false, 1)
-        )
+    private lateinit var viewModel: SearchViewModel
 
-        override suspend fun searchCharacters(query: String, page: Int): Resource<CharacterSearchPage> {
-            return searchResult
-        }
-
-        override suspend fun getCharacterDetail(id: Int): Resource<CharacterDetail> {
-            throw NotImplementedError()
-        }
-    }
-
-    @Before
+    @BeforeEach
     fun setUp() {
         kotlinx.coroutines.Dispatchers.setMain(testDispatcher)
+        viewModel = SearchViewModel(searchCharactersUseCase, dispatcherProvider)
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         kotlinx.coroutines.Dispatchers.resetMain()
     }
 
     @Test
     fun initialCoreStateIsDefault() = runTest {
-        val repo = FakeCharacterRepository()
-        val useCase = SearchCharactersUseCase(repo)
-        val dispatcherProvider = TestDispatcherProvider(testDispatcher)
-        val viewModel = SearchViewModel(useCase, dispatcherProvider)
-
         val state = viewModel.state.value
         assertEquals("", state.query)
         assertFalse(state.isLoading)
@@ -76,43 +60,66 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun onQueryChangedUpdatesCharactersWhenSuccessful() = runTest {
-        val repo = FakeCharacterRepository()
-        val expectedSummary = CharacterSummary(1, "Rick", "Alive", "Human", "img")
-        repo.searchResult = Resource.Success(CharacterSearchPage(listOf(expectedSummary), false, 1))
+    fun searchEmitsLoadingAndSuccessStatesWithTurbine() = runTest {
+        val summary = CharacterSummary(1, "Rick Sanchez", "Alive", "Human", "img")
+        val page = CharacterSearchPage(listOf(summary), false, 1)
 
-        val useCase = SearchCharactersUseCase(repo)
-        val dispatcherProvider = TestDispatcherProvider(testDispatcher)
-        val viewModel = SearchViewModel(useCase, dispatcherProvider)
+        coEvery { searchCharactersUseCase("Rick", 1) } returns Resource.Success(page)
 
-        viewModel.onEvent(SearchContract.SearchEvent.OnQueryChanged("Rick"))
-        testDispatcher.scheduler.advanceUntilIdle()
+        viewModel.state.test {
+            val initialState = awaitItem()
+            assertTrue(initialState.characters.isEmpty())
 
-        val state = viewModel.state.value
-        assertEquals("Rick", state.query)
-        assertFalse(state.isLoading)
-        assertEquals(1, state.characters.size)
-        assertEquals("Rick", state.characters[0].name)
-        assertEquals(null, state.error)
+            viewModel.onEvent(SearchContract.SearchEvent.OnQueryChanged("Rick"))
+
+            val queryState = awaitItem()
+            assertEquals("Rick", queryState.query)
+
+            val loadingState = awaitItem()
+            assertTrue(loadingState.isLoading)
+
+            val successState = awaitItem()
+            assertFalse(successState.isLoading)
+            assertEquals(1, successState.characters.size)
+            assertEquals("Rick Sanchez", successState.characters[0].name)
+        }
     }
 
     @Test
-    fun onQueryChangedHandlesErrorGracefully() = runTest {
-        val repo = FakeCharacterRepository()
+    fun onQueryChangedHandlesErrorGracefullyWithMockk() = runTest {
         val exception = RuntimeException("Network error")
-        repo.searchResult = Resource.Error(exception)
+        coEvery { searchCharactersUseCase("Rick", 1) } returns Resource.Error(exception)
 
-        val useCase = SearchCharactersUseCase(repo)
-        val dispatcherProvider = TestDispatcherProvider(testDispatcher)
-        val viewModel = SearchViewModel(useCase, dispatcherProvider)
+        viewModel.state.test {
+            awaitItem()
 
-        viewModel.onEvent(SearchContract.SearchEvent.OnQueryChanged("Rick"))
-        testDispatcher.scheduler.advanceUntilIdle()
+            viewModel.onEvent(SearchContract.SearchEvent.OnQueryChanged("Rick"))
 
-        val state = viewModel.state.value
-        assertEquals("Rick", state.query)
-        assertFalse(state.isLoading)
-        assertTrue(state.characters.isEmpty())
-        assertEquals("Network error", state.error)
+            awaitItem()
+            awaitItem()
+
+            val errorState = awaitItem()
+            assertFalse(errorState.isLoading)
+            assertTrue(errorState.characters.isEmpty())
+            assertEquals("Network error", errorState.error)
+        }
+    }
+
+    @Test
+    fun onQueryChangedWithBlankQueryResetsState() = runTest {
+        viewModel.state.test {
+            awaitItem()
+
+            viewModel.onEvent(SearchContract.SearchEvent.OnQueryChanged("Rick"))
+            awaitItem()
+
+            viewModel.onEvent(SearchContract.SearchEvent.OnQueryChanged(""))
+
+            val blankState = awaitItem()
+            assertEquals("", blankState.query)
+            assertFalse(blankState.isLoading)
+            assertTrue(blankState.characters.isEmpty())
+            assertEquals(null, blankState.error)
+        }
     }
 }

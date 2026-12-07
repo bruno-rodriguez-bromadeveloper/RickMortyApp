@@ -6,8 +6,8 @@ import com.bromadeveloper.domain.model.CharacterSearchPage
 import com.bromadeveloper.domain.model.CharacterSummary
 import com.bromadeveloper.domain.repository.CharacterRepository
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
 /**
  * Unit tests for [SearchCharactersUseCase].
