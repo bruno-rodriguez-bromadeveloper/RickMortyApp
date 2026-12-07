@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -79,7 +80,12 @@ fun SearchScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(text = stringResource(R.string.search_top_bar_title)) },
+                title = {
+                    Text(
+                        text = stringResource(R.string.search_top_bar_title),
+                        modifier = Modifier.testTag("search_top_bar_title")
+                    )
+                },
                 actions = {
                     TextButton(onClick = onExit) {
                         Text(
@@ -100,7 +106,9 @@ fun SearchScreen(
             OutlinedTextField(
                 value = state.query,
                 onValueChange = { viewModel.onEvent(SearchEvent.OnQueryChanged(it)) },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("search_text_field"),
                 placeholder = { Text(text = stringResource(R.string.search_placeholder)) },
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp)
@@ -118,14 +126,21 @@ fun SearchScreen(
                     }
                 }
                 state.characters.isEmpty() && state.query.isNotBlank() -> {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag("search_no_results_box"),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Text(text = stringResource(R.string.search_no_results))
                     }
                 }
                 else -> {
                     LazyColumn(
                         state = listState,
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag("search_results_list")
                     ) {
                         items(state.characters, key = { it.id }) { character ->
                             CharacterItem(character = character) {
