@@ -90,27 +90,27 @@ class SearchViewModel(
             mutableState.update { it.copy(isLoading = true, error = null) }
             when (val result = searchCharactersUseCase(query, 1)) {
                 is Resource.Success -> {
-                    val page = result.data
-                    withContext(dispatcherProvider.main) {
-                        mutableState.update {
-                            it.copy(
-                                isLoading = false,
-                                characters = page.results,
-                                currentPage = 1,
-                                hasNextPage = page.hasNextPage,
-                                error = null
-                            )
+                    result.data.let { page ->
+                        withContext(dispatcherProvider.main) {
+                            mutableState.update {
+                                it.copy(
+                                    isLoading = false,
+                                    characters = page.results,
+                                    currentPage = 1,
+                                    hasNextPage = page.hasNextPage,
+                                    error = null
+                                )
+                            }
                         }
                     }
                 }
                 is Resource.Error -> {
-                    withContext(dispatcherProvider.main) {
-                        mutableState.update {
-                            it.copy(
-                                isLoading = false,
-                                error = result.throwable.localizedMessage ?: "Unknown error occurred"
-                            )
+                    result.throwable.localizedMessage?.let { msg ->
+                        withContext(dispatcherProvider.main) {
+                            mutableState.update { it.copy(isLoading = false, error = msg) }
                         }
+                    } ?: withContext(dispatcherProvider.main) {
+                        mutableState.update { it.copy(isLoading = false, error = "Unknown error occurred") }
                     }
                 }
             }
@@ -128,15 +128,16 @@ class SearchViewModel(
             val nextPage = currentState.currentPage + 1
             when (val result = searchCharactersUseCase(currentState.query, nextPage)) {
                 is Resource.Success -> {
-                    val page = result.data
-                    withContext(dispatcherProvider.main) {
-                        mutableState.update {
-                            it.copy(
-                                isPagingLoading = false,
-                                characters = it.characters + page.results,
-                                currentPage = nextPage,
-                                hasNextPage = page.hasNextPage
-                            )
+                    result.data.let { page ->
+                        withContext(dispatcherProvider.main) {
+                            mutableState.update {
+                                it.copy(
+                                    isPagingLoading = false,
+                                    characters = it.characters + page.results,
+                                    currentPage = nextPage,
+                                    hasNextPage = page.hasNextPage
+                                )
+                            }
                         }
                     }
                 }

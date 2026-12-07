@@ -50,25 +50,25 @@ class DetailViewModel(
             mutableState.update { it.copy(isLoading = true, error = null) }
             when (val result = getCharacterDetailUseCase(characterId)) {
                 is Resource.Success -> {
-                    val detail = result.data
-                    withContext(dispatcherProvider.main) {
-                        mutableState.update {
-                            it.copy(
-                                isLoading = false,
-                                character = detail,
-                                error = null
-                            )
+                    result.data.let { detail ->
+                        withContext(dispatcherProvider.main) {
+                            mutableState.update {
+                                it.copy(
+                                    isLoading = false,
+                                    character = detail,
+                                    error = null
+                                )
+                            }
                         }
                     }
                 }
                 is Resource.Error -> {
-                    withContext(dispatcherProvider.main) {
-                        mutableState.update {
-                            it.copy(
-                                isLoading = false,
-                                error = result.throwable.localizedMessage ?: "Unknown error occurred"
-                            )
+                    result.throwable.localizedMessage?.let { msg ->
+                        withContext(dispatcherProvider.main) {
+                            mutableState.update { it.copy(isLoading = false, error = msg) }
                         }
+                    } ?: withContext(dispatcherProvider.main) {
+                        mutableState.update { it.copy(isLoading = false, error = "Unknown error occurred") }
                     }
                 }
             }

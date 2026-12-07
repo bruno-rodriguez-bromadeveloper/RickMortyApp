@@ -33,13 +33,14 @@ class CharacterCache(
      */
     suspend fun get(query: String): CharacterSearchPage? {
         return mutex.withLock {
-            val entry = cache[query] ?: return@withLock null
-            val currentTime = timeProvider.currentTimeMillis()
-            if (currentTime - entry.timestamp <= ttlMillis) {
-                entry.data
-            } else {
-                cache.remove(query)
-                null
+            cache[query]?.let { entry ->
+                val currentTime = timeProvider.currentTimeMillis()
+                if (currentTime - entry.timestamp <= ttlMillis) {
+                    entry.data
+                } else {
+                    cache.remove(query)
+                    null
+                }
             }
         }
     }

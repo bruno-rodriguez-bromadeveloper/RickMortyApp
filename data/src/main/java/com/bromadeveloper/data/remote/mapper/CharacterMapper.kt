@@ -39,7 +39,7 @@ fun CharacterDto.toDomainDetail(): CharacterDetail {
 /**
  * Maps [CharacterResponseDto] to domain [CharacterSearchPage].
  */
-fun CharacterResponseDto.toDomain(page: Int): CharacterSearchPage {
+fun CharacterResponseDto.toDomain(): CharacterSearchPage {
     return CharacterSearchPage(
         results = results.map { it.toDomainSummary() },
         hasNextPage = info.next != null,

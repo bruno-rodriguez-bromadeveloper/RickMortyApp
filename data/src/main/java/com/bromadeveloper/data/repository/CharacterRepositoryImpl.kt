@@ -23,27 +23,32 @@ class CharacterRepositoryImpl(
     override suspend fun searchCharacters(query: String, page: Int): Resource<CharacterSearchPage> {
         return try {
             if (page == 1) {
-                val cached = cache.get(query)
-                if (cached != null) {
+                cache.get(query)?.let { cached ->
                     return Resource.Success(cached)
                 }
             }
 
             val response = apiService.searchCharacters(query, page)
-            if (response.isSuccessful && response.body() != null) {
-                val searchPage = response.body()!!.toDomain(page)
-                if (page == 1) {
-                    cache.put(query, searchPage)
+            when {
+                response.isSuccessful -> {
+                    response.body()?.let { body ->
+                        val searchPage = body.toDomain()
+                        if (page == 1) {
+                            cache.put(query, searchPage)
+                        }
+                        Resource.Success(searchPage)
+                    } ?: Resource.Error(Exception("Response body is null"))
                 }
-                Resource.Success(searchPage)
-            } else if (response.code() == 404) {
-                val emptyPage = CharacterSearchPage(emptyList(), false, 0)
-                if (page == 1) {
-                    cache.put(query, emptyPage)
+                response.code() == 404 -> {
+                    val emptyPage = CharacterSearchPage(emptyList(), false, 0)
+                    if (page == 1) {
+                        cache.put(query, emptyPage)
+                    }
+                    Resource.Success(emptyPage)
                 }
-                Resource.Success(emptyPage)
-            } else {
-                Resource.Error(Exception("Failed to fetch characters: ${response.code()}"))
+                else -> {
+                    Resource.Error(Exception("Failed to fetch characters: ${response.code()}"))
+                }
             }
         } catch (e: Exception) {
             Resource.Error(e)
@@ -53,8 +58,10 @@ class CharacterRepositoryImpl(
     override suspend fun getCharacterDetail(id: Int): Resource<CharacterDetail> {
         return try {
             val response = apiService.getCharacterDetail(id)
-            if (response.isSuccessful && response.body() != null) {
-                Resource.Success(response.body()!!.toDomainDetail())
+            if (response.isSuccessful) {
+                response.body()?.let { body ->
+                    Resource.Success(body.toDomainDetail())
+                } ?: Resource.Error(Exception("Response body is null"))
             } else {
                 Resource.Error(Exception("Failed to fetch character detail: ${response.code()}"))
             }

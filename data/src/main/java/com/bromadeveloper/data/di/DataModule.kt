@@ -24,20 +24,20 @@ val dataModule: Module = module {
     }
 
     single {
-        OkHttpClient.Builder()
-            .addInterceptor(get<HttpLoggingInterceptor>())
-            .connectTimeout(Constants.NETWORK_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-            .readTimeout(Constants.NETWORK_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-            .writeTimeout(Constants.NETWORK_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-            .build()
+        OkHttpClient.Builder().apply {
+            addInterceptor(get<HttpLoggingInterceptor>())
+            connectTimeout(Constants.NETWORK_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            readTimeout(Constants.NETWORK_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            writeTimeout(Constants.NETWORK_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        }.build()
     }
 
     single {
-        Retrofit.Builder()
-            .baseUrl(Constants.BASE_URL)
-            .client(get<OkHttpClient>())
-            .addConverterFactory(GsonConverterFactory.create())
-            .build()
+        Retrofit.Builder().apply {
+            baseUrl(Constants.BASE_URL)
+            client(get<OkHttpClient>())
+            addConverterFactory(GsonConverterFactory.create())
+        }.build()
     }
 
     single<RickAndMortyApiService> {
