@@ -50,6 +50,9 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
 
+    // Navigation Compose
+    implementation(libs.androidx.navigation.compose)
+
     // Koin DI
     implementation(libs.koin.core)
     implementation(libs.koin.android)
