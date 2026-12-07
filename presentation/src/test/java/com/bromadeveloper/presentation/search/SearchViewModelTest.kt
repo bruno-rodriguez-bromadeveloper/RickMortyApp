@@ -3,8 +3,10 @@ package com.bromadeveloper.presentation.search
 import app.cash.turbine.test
 import com.bromadeveloper.core.util.CoroutineDispatcherProvider
 import com.bromadeveloper.core.util.Resource
+import com.bromadeveloper.domain.model.CharacterDetail
 import com.bromadeveloper.domain.model.CharacterSearchPage
 import com.bromadeveloper.domain.model.CharacterSummary
+import com.bromadeveloper.domain.repository.CharacterRepository
 import com.bromadeveloper.domain.usecase.SearchCharactersUseCase
 import io.mockk.coEvery
 import io.mockk.mockk
@@ -23,7 +25,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
 /**
- * Comprehensive unit tests for [SearchViewModel] covering success, error, and blank query corner cases.
+ * Comprehensive unit tests for [SearchViewModel] covering success, error, blank query, and pagination corner cases.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SearchViewModelTest {
@@ -120,6 +122,42 @@ class SearchViewModelTest {
             assertFalse(blankState.isLoading)
             assertTrue(blankState.characters.isEmpty())
             assertEquals(null, blankState.error)
+        }
+    }
+
+    @Test
+    fun onLoadMoreAppendsCharactersWhenSuccessful() = runTest {
+        val summary1 = CharacterSummary(1, "Rick", "Alive", "Human", "img")
+        val summary2 = CharacterSummary(2, "Morty", "Alive", "Human", "img")
+
+        coEvery { searchCharactersUseCase("Rick", 1) } returns Resource.Success(
+            CharacterSearchPage(listOf(summary1), true, 2)
+        )
+        coEvery { searchCharactersUseCase("Rick", 2) } returns Resource.Success(
+            CharacterSearchPage(listOf(summary2), false, 2)
+        )
+
+        viewModel.state.test {
+            awaitItem()
+
+            viewModel.onEvent(SearchContract.SearchEvent.OnQueryChanged("Rick"))
+            awaitItem()
+            awaitItem()
+            val page1State = awaitItem()
+            assertEquals(1, page1State.characters.size)
+            assertEquals("Rick", page1State.characters[0].name)
+            assertTrue(page1State.hasNextPage)
+
+            viewModel.onEvent(SearchContract.SearchEvent.OnLoadMore)
+
+            val pagingLoadingState = awaitItem()
+            assertTrue(pagingLoadingState.isPagingLoading)
+
+            val page2State = awaitItem()
+            assertFalse(page2State.isPagingLoading)
+            assertEquals(2, page2State.characters.size)
+            assertEquals("Rick", page2State.characters[0].name)
+            assertEquals("Morty", page2State.characters[1].name)
         }
     }
 }

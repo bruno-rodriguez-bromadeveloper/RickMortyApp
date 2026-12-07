@@ -11,14 +11,20 @@ object SearchContract {
      * Immutable UI state for the Search Screen.
      *
      * @property query Current search query text.
-     * @property isLoading Indicates whether a search operation is currently in progress.
+     * @property isLoading Indicates whether initial search loading is in progress.
+     * @property isPagingLoading Indicates whether loading subsequent pages is in progress.
      * @property characters List of loaded character summaries.
+     * @property currentPage Current pagination page index.
+     * @property hasNextPage Indicates whether more pages are available.
      * @property error Error message if any operation failed.
      */
     data class SearchState(
         val query: String = "",
         val isLoading: Boolean = false,
+        val isPagingLoading: Boolean = false,
         val characters: List<CharacterSummary> = emptyList(),
+        val currentPage: Int = 1,
+        val hasNextPage: Boolean = false,
         val error: String? = null
     )
 
@@ -30,6 +36,11 @@ object SearchContract {
          * Triggered when the user types or modifies the search query.
          */
         data class OnQueryChanged(val query: String) : SearchEvent
+
+        /**
+         * Triggered when the user scrolls near the end of the list to load more items.
+         */
+        data object OnLoadMore : SearchEvent
 
         /**
          * Triggered when the user clicks on a character item.

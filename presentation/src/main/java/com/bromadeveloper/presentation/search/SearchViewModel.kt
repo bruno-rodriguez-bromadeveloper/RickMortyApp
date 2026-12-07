@@ -44,6 +44,7 @@ class SearchViewModel(
     val effect = effectChannel.receiveAsFlow()
 
     private var searchJob: Job? = null
+    private var pagingJob: Job? = null
 
     /**
      * Processes incoming user events.
@@ -53,8 +54,11 @@ class SearchViewModel(
     fun onEvent(event: SearchEvent) {
         when (event) {
             is SearchEvent.OnQueryChanged -> {
-                mutableState.update { it.copy(query = event.query, error = null) }
+                mutableState.update { it.copy(query = event.query, error = null, currentPage = 1, hasNextPage = false) }
                 performSearch(event.query)
+            }
+            is SearchEvent.OnLoadMore -> {
+                loadNextPage()
             }
             is SearchEvent.OnCharacterClicked -> {
                 viewModelScope.launch {
@@ -66,8 +70,19 @@ class SearchViewModel(
 
     private fun performSearch(query: String) {
         searchJob?.cancel()
+        pagingJob?.cancel()
+
         if (query.isBlank()) {
-            mutableState.update { it.copy(isLoading = false, characters = emptyList(), error = null) }
+            mutableState.update {
+                it.copy(
+                    isLoading = false,
+                    isPagingLoading = false,
+                    characters = emptyList(),
+                    error = null,
+                    currentPage = 1,
+                    hasNextPage = false
+                )
+            }
             return
         }
 
@@ -81,6 +96,8 @@ class SearchViewModel(
                             it.copy(
                                 isLoading = false,
                                 characters = page.results,
+                                currentPage = 1,
+                                hasNextPage = page.hasNextPage,
                                 error = null
                             )
                         }
@@ -94,6 +111,38 @@ class SearchViewModel(
                                 error = result.throwable.localizedMessage ?: "Unknown error occurred"
                             )
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun loadNextPage() {
+        val currentState = mutableState.value
+        if (currentState.isLoading || currentState.isPagingLoading || !currentState.hasNextPage) {
+            return
+        }
+
+        pagingJob = viewModelScope.launch(dispatcherProvider.io) {
+            mutableState.update { it.copy(isPagingLoading = true) }
+            val nextPage = currentState.currentPage + 1
+            when (val result = searchCharactersUseCase(currentState.query, nextPage)) {
+                is Resource.Success -> {
+                    val page = result.data
+                    withContext(dispatcherProvider.main) {
+                        mutableState.update {
+                            it.copy(
+                                isPagingLoading = false,
+                                characters = it.characters + page.results,
+                                currentPage = nextPage,
+                                hasNextPage = page.hasNextPage
+                            )
+                        }
+                    }
+                }
+                is Resource.Error -> {
+                    withContext(dispatcherProvider.main) {
+                        mutableState.update { it.copy(isPagingLoading = false) }
                     }
                 }
             }
