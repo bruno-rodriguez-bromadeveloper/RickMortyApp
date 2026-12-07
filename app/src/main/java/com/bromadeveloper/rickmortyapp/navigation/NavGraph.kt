@@ -1,6 +1,8 @@
 package com.bromadeveloper.rickmortyapp.navigation
 
+import android.app.Activity
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -18,6 +20,7 @@ import org.koin.androidx.compose.koinViewModel
 @Composable
 fun NavGraph() {
     val navController = rememberNavController()
+    val context = LocalContext.current
 
     NavHost(
         navController = navController,
@@ -29,6 +32,9 @@ fun NavGraph() {
                 viewModel = viewModel,
                 onNavigateToDetail = { characterId ->
                     navController.navigate("detail/$characterId")
+                },
+                onExit = {
+                    (context as? Activity)?.finish()
                 }
             )
         }

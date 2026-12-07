@@ -11,4 +11,6 @@
     <string name="label_origin">Origin</string>
     <string name="label_location">Location</string>
     <string name="value_none">None</string>
+    <string name="action_exit">Exit</string>
+    <string name="action_back">Back</string>
 </resources>

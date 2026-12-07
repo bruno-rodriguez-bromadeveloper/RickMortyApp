@@ -18,9 +18,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -43,19 +45,29 @@ import com.valentinilk.shimmer.shimmer
  *
  * @property viewModel [SearchViewModel] managing UI state and events.
  * @property onNavigateToDetail Callback invoked when a character is selected for navigation.
+ * @property onExit Callback invoked when the user exits the application.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchScreen(
     viewModel: SearchViewModel,
-    onNavigateToDetail: (Int) -> Unit
+    onNavigateToDetail: (Int) -> Unit,
+    onExit: () -> Unit
 ) {
     val state by viewModel.state.collectAsState()
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(text = stringResource(R.string.search_top_bar_title)) }
+                title = { Text(text = stringResource(R.string.search_top_bar_title)) },
+                actions = {
+                    TextButton(onClick = onExit) {
+                        Text(
+                            text = stringResource(R.string.action_exit),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
             )
         }
     ) { paddingValues ->
