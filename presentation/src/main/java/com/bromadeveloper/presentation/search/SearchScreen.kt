@@ -30,9 +30,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.bromadeveloper.domain.model.CharacterSummary
+import com.bromadeveloper.presentation.R
 import com.bromadeveloper.presentation.search.SearchContract.SearchEvent
 import com.valentinilk.shimmer.shimmer
 
@@ -53,7 +55,7 @@ fun SearchScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(text = "Rick and Morty Search") }
+                title = { Text(text = stringResource(R.string.search_top_bar_title)) }
             )
         }
     ) { paddingValues ->
@@ -67,7 +69,7 @@ fun SearchScreen(
                 value = state.query,
                 onValueChange = { viewModel.onEvent(SearchEvent.OnQueryChanged(it)) },
                 modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text(text = "Search characters...") },
+                placeholder = { Text(text = stringResource(R.string.search_placeholder)) },
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp)
             )
@@ -80,12 +82,12 @@ fun SearchScreen(
                 }
                 state.error != null -> {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(text = state.error ?: "Unknown error", color = Color.Red)
+                        Text(text = state.error ?: stringResource(R.string.unknown_error), color = Color.Red)
                     }
                 }
                 state.characters.isEmpty() && state.query.isNotBlank() -> {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(text = "No characters found")
+                        Text(text = stringResource(R.string.search_no_results))
                     }
                 }
                 else -> {

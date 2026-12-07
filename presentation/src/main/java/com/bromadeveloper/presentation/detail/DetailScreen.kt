@@ -25,9 +25,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.bromadeveloper.domain.model.CharacterDetail
+import com.bromadeveloper.presentation.R
 import com.bromadeveloper.presentation.detail.DetailContract.DetailEvent
 import com.valentinilk.shimmer.shimmer
 
@@ -54,7 +56,7 @@ fun DetailScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(text = state.character?.name ?: "Character Detail") }
+                title = { Text(text = state.character?.name ?: stringResource(R.string.detail_top_bar_title)) }
             )
         }
     ) { paddingValues ->
@@ -70,7 +72,7 @@ fun DetailScreen(
                     ShimmerDetailContent()
                 }
                 state.error != null -> {
-                    Text(text = state.error ?: "Unknown error", color = Color.Red)
+                    Text(text = state.error ?: stringResource(R.string.unknown_error), color = Color.Red)
                 }
                 state.character != null -> {
                     CharacterDetailContent(character = state.character!!)
@@ -114,12 +116,12 @@ fun CharacterDetailContent(
                     .fillMaxWidth()
                     .padding(16.dp)
             ) {
-                DetailRow(label = "Status", value = character.status)
-                DetailRow(label = "Species", value = character.species)
-                DetailRow(label = "Gender", value = character.gender)
-                DetailRow(label = "Type", value = character.type.ifBlank { "None" })
-                DetailRow(label = "Origin", value = character.originName)
-                DetailRow(label = "Location", value = character.locationName)
+                DetailRow(label = stringResource(R.string.label_status), value = character.status)
+                DetailRow(label = stringResource(R.string.label_species), value = character.species)
+                DetailRow(label = stringResource(R.string.label_gender), value = character.gender)
+                DetailRow(label = stringResource(R.string.label_type), value = character.type.ifBlank { stringResource(R.string.value_none) })
+                DetailRow(label = stringResource(R.string.label_origin), value = character.originName)
+                DetailRow(label = stringResource(R.string.label_location), value = character.locationName)
             }
         }
     }
