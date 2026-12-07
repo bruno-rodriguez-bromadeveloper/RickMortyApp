@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test
 import retrofit2.Response
 
 /**
- * Comprehensive unit tests for [CharacterRepositoryImpl] covering cache hit, cache miss, and network error corner cases.
+ * Comprehensive unit tests for [CharacterRepositoryImpl] covering cache hit, cache miss, 404 empty results, and network error corner cases.
  */
 class CharacterRepositoryImplTest {
 
@@ -70,6 +70,20 @@ class CharacterRepositoryImplTest {
 
         assertTrue(result is Resource.Success)
         assertEquals(1, apiService.searchCallCount)
+    }
+
+    @Test
+    fun searchCharactersReturnsEmptyPageWhenApiResponseIs404() = runTest {
+        val apiService = FakeApiService(
+            searchResponse = Response.error(404, "".toResponseBody())
+        )
+        val cache = CharacterCache(FakeTimeProvider(), ttlMillis = 5000L)
+        val repository = CharacterRepositoryImpl(apiService, cache)
+
+        val result = repository.searchCharacters("nonexistent", 1)
+
+        assertTrue(result is Resource.Success)
+        assertEquals(0, (result as Resource.Success).data.results.size)
     }
 
     @Test

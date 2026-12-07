@@ -36,6 +36,12 @@ class CharacterRepositoryImpl(
                     cache.put(query, searchPage)
                 }
                 Resource.Success(searchPage)
+            } else if (response.code() == 404) {
+                val emptyPage = CharacterSearchPage(emptyList(), false, 0)
+                if (page == 1) {
+                    cache.put(query, emptyPage)
+                }
+                Resource.Success(emptyPage)
             } else {
                 Resource.Error(Exception("Failed to fetch characters: ${response.code()}"))
             }
